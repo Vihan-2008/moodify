@@ -1,38 +1,18 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-import { ThemeProvider } from '@/components/theme-provider'
+import type { Metadata } from "next"
+import { Inter } from "next/font/google"
+import "./globals.css"
 
-const inter = Inter({ subsets: ['latin'] })
+const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: 'Moodify - AI-Powered Spotify Playlists',
-  description: 'Generate personalized Spotify playlists based on your mood with AI',
-  keywords: ['spotify', 'playlist', 'mood', 'ai', 'music'],
-  authors: [{ name: 'Moodify' }],
-  icons: {
-    icon: '/moodify-logo.png',
-  },
-    generator: 'v0.dev'
+  title: "Moodify - Spotify playlists for your mood",
+  description: "Say how you feel and get a Spotify playlist that matches.",
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-        </ThemeProvider>
-      </body>
+    <html lang="en" className="dark">
+      <body className={inter.className}>{children}</body>
     </html>
   )
 }
