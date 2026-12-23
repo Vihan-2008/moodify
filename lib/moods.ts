@@ -58,10 +58,14 @@ const KEYWORDS: Record<Mood, string[]> = {
 
 const NO = new Set(["not", "no", "never", "without", "hardly", "neither", "nor", "stopped", "isnt", "arent", "wasnt", "werent", "dont", "doesnt", "didnt", "cant", "cannot", "couldnt", "wont", "wouldnt", "aint", "havent", "hasnt"])
 
-/** Is the word at this place denied, as in "not very happy"? "Not only happy" and "can't stop dancing" deny nothing. */
+/**
+ * Is the word at this place denied, as in "not very happy"? "Not only happy" and "can't stop dancing" deny nothing,
+ * and "never been happier" or "couldn't be more relaxed" says the most of it.
+ */
 function denied(words: string[], at: number): boolean {
   for (let i = at - 1; i >= Math.max(0, at - 3); i--) {
     if (["only", "just", "stop", "wait", "help"].includes(words[i])) return false
+    if (["never", "couldnt", "cant", "cannot"].includes(words[i]) && (/[^r]er$/.test(words[at]) || words.slice(i, at).includes("more"))) return false
     if (NO.has(words[i])) return true
   }
   return false

@@ -37,6 +37,7 @@ function Spinner({ children }: { children: React.ReactNode }) {
 
 export default function MoodifyApp() {
   const [session, setSession] = useState<Session | null>(null)
+  const [connectFirst, setConnectFirst] = useState(false)
   const [signingIn, setSigningIn] = useState(true) // until the browser has been asked who is signed in
   const [available, setAvailable] = useState(true)
   const [preferences, setPreferences] = useState<Preferences | null>(null)
@@ -240,16 +241,25 @@ export default function MoodifyApp() {
 
             <div className="min-w-0">
               <h2 className="text-xl font-bold">Or pick a mood</h2>
+              <div role="status">
+                {connectFirst && !session && (
+                  <div ref={(note) => note?.scrollIntoView({ block: "nearest" })} className="mt-2 flex scroll-my-4 flex-wrap items-center gap-3 rounded-xl bg-ink px-4 py-3 font-semibold text-white">
+                    <p>{available ? "Connect Spotify first, then pick a mood." : "Spotify can only be connected on Moodify's own address."}</p>
+                    {available && <button onClick={signIn} disabled={signingIn} className="btn btn-spotify">Connect Spotify</button>}
+                  </div>
+                )}
+              </div>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
                 {MOODS.map((mood) => (
                   <button
                     key={mood}
                     data-mood={mood}
                     onClick={() => {
+                      if (!session) return setConnectFirst(true)
                       change({ found: null })
                       makePlaylist(mood)
                     }}
-                    disabled={busy || !session}
+                    disabled={busy}
                     className={`tile flex aspect-[4/5] flex-col justify-between rounded-lg p-3 text-left ${busy && finding !== mood ? "opacity-50" : ""}`}
                   >
                     <MoodArt mood={mood} className="w-full" />
