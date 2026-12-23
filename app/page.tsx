@@ -372,7 +372,6 @@ export default function MoodifyApp() {
           // Get user's top artists and tracks for better recommendations
           try {
             const topArtists = await spotifyApi.getUserTopArtists(tokenData.access_token, 10)
-            const topTracks = await spotifyApi.getUserTopTracks(tokenData.access_token, 10)
           
             const autoPreferences = {
               favoriteArtists: topArtists.items.map((artist: any) => artist.name).slice(0, 5),
@@ -466,27 +465,23 @@ export default function MoodifyApp() {
       const moodFeatures = moodToAudioFeatures[mood as keyof typeof moodToAudioFeatures]
       const tracks = []
 
-      // Search based on mood terms
-      for (const term of moodFeatures.searchTerms.slice(0, 3)) {
-        try {
-          const searchResult = await spotifyApi.searchTracks(accessToken, term, 10)
-          tracks.push(...searchResult.tracks.items)
-        } catch (error) {
-          console.error(`Error searching for ${term}:`, error)
-        }
-      }
-
-      // Search based on user's favorite artists if available
-      if (userPreferences?.favoriteArtists) {
-        for (const artist of userPreferences.favoriteArtists.slice(0, 3)) {
+      // Search the mood terms and the user's favorite artists all at once. Results keep this
+      // order, and a search that fails only leaves its own songs out.
+      const searches = [
+        ...moodFeatures.searchTerms.slice(0, 3).map((term: string) => ({ query: term, limit: 10 })),
+        ...(userPreferences?.favoriteArtists ?? []).slice(0, 3).map((artist: string) => ({ query: `artist:${artist}`, limit: 5 })),
+      ]
+      const found = await Promise.all(
+        searches.map(async ({ query, limit }) => {
           try {
-            const artistSearch = await spotifyApi.searchTracks(accessToken, `artist:${artist}`, 5)
-            tracks.push(...artistSearch.tracks.items)
+            return (await spotifyApi.searchTracks(accessToken, query, limit)).tracks.items
           } catch (error) {
-            console.error(`Error searching for artist ${artist}:`, error)
+            console.error(`Error searching for ${query}:`, error)
+            return []
           }
-        }
-      }
+        }),
+      )
+      tracks.push(...found.flat())
 
       // Get recommendations based on mood features
       try {
@@ -501,17 +496,18 @@ export default function MoodifyApp() {
         // Add seed artists if available
         if (seedArtists.length > 0) {
           // First get artist IDs
-          const artistIds = []
-          for (const artistName of seedArtists) {
-            try {
-              const artistSearch = await spotifyApi.searchTracks(accessToken, `artist:${artistName}`, 1)
-              if (artistSearch.tracks.items.length > 0) {
-                artistIds.push(artistSearch.tracks.items[0].artists[0].id)
-              }
-            } catch (error) {
-              console.error(`Error finding artist ID for ${artistName}:`, error)
-            }
-          }
+          const artistIds = (
+            await Promise.all(
+              seedArtists.map(async (artistName: string) => {
+                try {
+                  const artistSearch = await spotifyApi.searchTracks(accessToken, `artist:${artistName}`, 1)
+                  return artistSearch.tracks.items[0]?.artists[0].id
+                } catch (error) {
+                  console.error(`Error finding artist ID for ${artistName}:`, error)
+                }
+              }),
+            )
+          ).filter(Boolean)
           if (artistIds.length > 0) {
             recommendationParams.seed_artists = artistIds.slice(0, 2).join(',')
           }
@@ -684,8 +680,10 @@ export default function MoodifyApp() {
           <div className="text-center space-y-4">
             <div className="flex items-center justify-center gap-3">
               <img 
-                src="/moodify-logo.png" 
+                src="/moodify-logo.webp" 
                 alt="Moodify Logo" 
+                width={256}
+                height={256}
                 className="h-16 w-auto"
               />
             </div>
