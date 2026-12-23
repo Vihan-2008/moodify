@@ -24,6 +24,9 @@ export interface User {
   picture?: string
 }
 
+/** How many of the favorites go into a playlist, from the front of each list. */
+export const USED = { artists: 3, genres: 2 }
+
 /** Spotify no longer accepts the sign-in, so the person has to connect again. */
 export class SignedOut extends Error {}
 
@@ -76,8 +79,8 @@ export async function findTracks(token: string, mood: Mood, preferences: Prefere
   const quoted = (words: string) => `"${words.replaceAll('"', "")}"`
   const queries = [
     ...terms.slice(0, 3),
-    ...(preferences?.favoriteArtists ?? []).slice(0, 3).map((artist) => `artist:${quoted(artist)}`),
-    ...(preferences?.favoriteGenres ?? []).slice(0, 2).map((genre) => `${terms[0]} genre:${quoted(genre.toLowerCase())}`),
+    ...(preferences?.favoriteArtists ?? []).slice(0, USED.artists).map((artist) => `artist:${quoted(artist)}`),
+    ...(preferences?.favoriteGenres ?? []).slice(0, USED.genres).map((genre) => `${terms[0]} genre:${quoted(genre.toLowerCase())}`),
   ]
   // All at once. One search that fails only leaves its own songs out; if none works, say why.
   const results = await Promise.allSettled(

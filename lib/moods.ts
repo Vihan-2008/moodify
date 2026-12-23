@@ -1,15 +1,6 @@
-export const MOODS = [
-  { mood: "happy", emoji: "😊", hover: "hover:bg-yellow-500/20 hover:border-yellow-500", colors: "from-yellow-400 to-orange-500" },
-  { mood: "sad", emoji: "😢", hover: "hover:bg-blue-500/20 hover:border-blue-500", colors: "from-blue-400 to-purple-500" },
-  { mood: "calm", emoji: "😌", hover: "hover:bg-teal-500/20 hover:border-teal-500", colors: "from-teal-400 to-blue-500" },
-  { mood: "energetic", emoji: "⚡", hover: "hover:bg-red-500/20 hover:border-red-500", colors: "from-red-500 to-pink-600" },
-  { mood: "romantic", emoji: "😍", hover: "hover:bg-pink-500/20 hover:border-pink-500", colors: "from-pink-400 to-rose-500" },
-  { mood: "angry", emoji: "😤", hover: "hover:bg-red-600/20 hover:border-red-600", colors: "from-red-500 to-orange-600" },
-  { mood: "nostalgic", emoji: "🥺", hover: "hover:bg-amber-500/20 hover:border-amber-500", colors: "from-amber-400 to-orange-600" },
-  { mood: "confident", emoji: "😎", hover: "hover:bg-purple-500/20 hover:border-purple-500", colors: "from-purple-400 to-indigo-500" },
-] as const
+export const MOODS = ["happy", "sad", "calm", "energetic", "romantic", "angry", "nostalgic", "confident"] as const
 
-export type Mood = (typeof MOODS)[number]["mood"]
+export type Mood = (typeof MOODS)[number]
 
 /** What to look for on Spotify for each mood. */
 export const SEARCH_TERMS: Record<Mood, string[]> = {
@@ -26,31 +17,38 @@ export const SEARCH_TERMS: Record<Mood, string[]> = {
 const KEYWORDS: Record<Mood, string[]> = {
   happy: [
     "happy", "joy", "excited", "cheerful", "upbeat", "amazing", "awesome", "great", "fantastic",
-    "wonderful", "brilliant", "thrilled", "ecstatic", "elated", "positive", "bright", "celebration"
+    "wonderful", "brilliant", "thrilled", "ecstatic", "elated", "positive", "bright", "celebration",
+    "happier", "joyful", "glad", "delighted", "good"
   ],
   sad: [
     "sad", "depressed", "down", "melancholy", "blue", "lonely", "upset", "disappointed", "heartbroken",
-    "miserable", "gloomy", "sorrowful", "crying", "tears", "hurt", "grief"
+    "miserable", "gloomy", "sorrowful", "crying", "tears", "hurt", "grief",
+    "unhappy", "sadness", "sadder", "heartbreak", "cry", "low", "alone", "homesick"
   ],
   angry: [
     "angry", "mad", "frustrated", "annoyed", "furious", "rage", "irritated", "pissed", "livid",
-    "outraged", "heated", "aggressive", "hostile", "bitter"
+    "outraged", "heated", "aggressive", "hostile", "bitter",
+    "anger", "angrier", "hate", "fuming"
   ],
   calm: [
     "calm", "peaceful", "relaxed", "chill", "serene", "zen", "tranquil", "mellow", "soothing",
-    "quiet", "still", "meditative", "centered", "balanced"
+    "quiet", "still", "meditative", "centered", "balanced",
+    "relaxing", "relax", "cozy", "sleepy", "tired"
   ],
   nostalgic: [
     "nostalgic", "memory", "memories", "past", "remember", "miss", "childhood", "old", "vintage",
-    "throwback", "reminisce", "classic", "retro", "yesterday"
+    "throwback", "reminisce", "classic", "retro", "yesterday",
+    "nostalgia", "remembering", "missing"
   ],
   confident: [
     "confident", "strong", "powerful", "bold", "fierce", "unstoppable", "determined", "fearless",
-    "brave", "invincible", "boss", "leader", "champion"
+    "brave", "invincible", "boss", "leader", "champion",
+    "confidence", "proud", "ready"
   ],
   romantic: [
     "love", "loving", "romantic", "heart", "crush", "valentine", "passion", "intimate", "tender",
-    "affection", "adore", "romance", "dating", "relationship"
+    "affection", "adore", "romance", "dating", "relationship",
+    "date", "kiss"
   ],
   energetic: [
     "energetic", "energy", "pump", "workout", "gym", "active", "dance", "dancing", "hyped", "pumped", "electric",
@@ -58,11 +56,33 @@ const KEYWORDS: Record<Mood, string[]> = {
   ],
 }
 
+const NO = new Set(["not", "no", "never", "without", "hardly", "neither", "nor", "stopped", "isnt", "arent", "wasnt", "werent", "dont", "doesnt", "didnt", "cant", "cannot", "couldnt", "wont", "wouldnt", "aint", "havent", "hasnt"])
+
+/** Is the word at this place denied, as in "not very happy"? "Not only happy" and "can't stop dancing" deny nothing. */
+function denied(words: string[], at: number): boolean {
+  for (let i = at - 1; i >= Math.max(0, at - 3); i--) {
+    if (["only", "just", "stop", "wait", "help"].includes(words[i])) return false
+    if (NO.has(words[i])) return true
+  }
+  return false
+}
+
 /** The moods a text speaks of, strongest first, with the words that say so. Empty when it says none of them. */
 export function detectMoods(text: string): { mood: Mood; words: string[] }[] {
-  const said = new Set(text.toLowerCase().match(/[a-z]+/g))
-  return MOODS.map(({ mood }) => ({ mood, words: KEYWORDS[mood].filter((word) => said.has(word)) }))
-    .filter((found) => found.words.length > 0)
+  const said = new Map<Mood, Set<string>>()
+  const say = (mood: Mood, word: string) => said.set(mood, (said.get(mood) ?? new Set()).add(word))
+  // A denial reaches no further than its own part of the sentence.
+  for (const part of text.toLowerCase().replace(/['’]/g, "").split(/[^a-z\s-]+|\b(?:but|and|though|because|so)\b/)) {
+    const words = part.match(/[a-z]+/g) ?? []
+    words.forEach((word, i) => {
+      for (const mood of MOODS) {
+        if (!KEYWORDS[mood].includes(word)) continue
+        if (!denied(words, i)) say(mood, word)
+        else if (mood === "happy") say("sad", `not ${word}`)
+      }
+    })
+  }
+  return MOODS.flatMap((mood) => (said.has(mood) ? [{ mood, words: [...said.get(mood)!] }] : []))
     .sort((a, b) => b.words.length - a.words.length)
     .slice(0, 3)
 }

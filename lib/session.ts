@@ -35,6 +35,23 @@ export const writePreferences = (preferences: Preferences) => write("moodify-pre
 export const readMade = () => read<Made[]>("moodify-playlists") ?? []
 export const writeMade = (made: Made[]) => write("moodify-playlists", made)
 
+/** What is on the page, kept while this tab is open: signing in leaves the page and comes back. */
+export function readOpen<T>(): T | null {
+  try {
+    return JSON.parse(sessionStorage.getItem("moodify-open") ?? "null")
+  } catch {
+    return null
+  }
+}
+
+export function writeOpen(open: unknown) {
+  try {
+    sessionStorage.setItem("moodify-open", JSON.stringify(open))
+  } catch {
+    // The same as above: only a reload would lose it.
+  }
+}
+
 export function readSession(): Session | null {
   const session = read<Session>("moodify-session")
   if (session && session.expires > Date.now()) return session
