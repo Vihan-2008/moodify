@@ -1,3 +1,4 @@
+import { MOODS, type Mood } from "./moods"
 import { getTopArtists, getUser, REDIRECT_URI, signInUrl, type Preferences, type User } from "./spotify"
 
 export interface Session {
@@ -12,6 +13,12 @@ export interface Made {
   mood: string
   count: number
   date: string // YYYY-MM-DD
+}
+
+/** A mood the person had, for the row of colours under Saved. */
+export interface Felt {
+  mood: Mood
+  date: string // YYYY-MM-DD, in the person's own time zone
 }
 
 function read<T>(key: string): T | null {
@@ -34,6 +41,19 @@ export const readPreferences = () => read<Preferences>("moodify-preferences")
 export const writePreferences = (preferences: Preferences) => write("moodify-preferences", preferences)
 export const readMade = () => read<Made[]>("moodify-playlists") ?? []
 export const writeMade = (made: Made[]) => write("moodify-playlists", made)
+
+export const readFelt = () => {
+  const felt = read<Felt[]>("moodify-moods")
+  return Array.isArray(felt) ? felt.filter((one) => MOODS.includes(one?.mood) && typeof one.date === "string") : []
+}
+export const writeFelt = (felt: Felt[]) => write("moodify-moods", felt)
+
+/** The moods with this one added, newest first. The same mood twice in a day counts once. */
+export function feel(felt: Felt[], mood: Mood, now = new Date()): Felt[] {
+  const two = (n: number) => String(n).padStart(2, "0")
+  const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+  return [{ mood, date }, ...felt.filter((one) => one.mood !== mood || one.date !== date)].slice(0, 28)
+}
 
 /** What is on the page, kept while this tab is open: signing in leaves the page and comes back. */
 export function readOpen<T>(): T | null {

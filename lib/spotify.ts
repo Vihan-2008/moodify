@@ -16,6 +16,7 @@ export interface Track {
   artists: string
   seconds: number
   url: string
+  art?: { small: string; large: string } // the album cover
 }
 
 export interface User {
@@ -73,12 +74,12 @@ function takeTurns<T>(lists: T[][]): T[] {
   return Array.from({ length: longest }, (_, i) => lists.flatMap((list) => list.slice(i, i + 1))).flat()
 }
 
-/** Up to 25 songs for a mood, from the person's favorites as well when they gave any. */
-export async function findTracks(token: string, mood: Mood, preferences: Preferences | null): Promise<Track[]> {
-  const terms = SEARCH_TERMS[mood]
+/** Up to 25 songs for a mood, or for two of them mixed, from the person's favorites as well when they gave any. */
+export async function findTracks(token: string, moods: Mood[], preferences: Preferences | null): Promise<Track[]> {
+  const terms = takeTurns(moods.map((mood) => SEARCH_TERMS[mood].slice(0, moods.length > 1 ? 2 : 3)))
   const quoted = (words: string) => `"${words.replaceAll('"', "")}"`
   const queries = [
-    ...terms.slice(0, 3),
+    ...terms,
     ...(preferences?.favoriteArtists ?? []).slice(0, USED.artists).map((artist) => `artist:${quoted(artist)}`),
     ...(preferences?.favoriteGenres ?? []).slice(0, USED.genres).map((genre) => `${terms[0]} genre:${quoted(genre.toLowerCase())}`),
   ]
@@ -99,8 +100,12 @@ export async function findTracks(token: string, mood: Mood, preferences: Prefere
     artists: track.artists.map((artist: any) => artist.name).join(", "),
     seconds: Math.floor(track.duration_ms / 1000),
     url: track.external_urls?.spotify ?? `https://open.spotify.com/track/${track.id}`,
+    ...(track.album?.images?.length && { art: { small: track.album.images.at(-1).url, large: track.album.images.at(-2)?.url ?? track.album.images[0].url } }),
   }))
 }
+
+/** Playlists for a mood on Spotify itself, for someone who has not connected. */
+export const searchPage = (mood: Mood) => `https://open.spotify.com/search/${encodeURIComponent(SEARCH_TERMS[mood].slice(0, 2).join(" "))}/playlists`
 
 /** Makes a private playlist in the person's account and returns its address. */
 export async function createPlaylist(token: string, name: string, description: string, tracks: Track[]): Promise<string> {
